@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Install the pinned Blood 0.0.23 compiler, standard library, and consolidated workspace
+# Install the pinned Blood 0.0.25 compiler, standard library, and consolidated workspace
 # packages directly from anomalyco/blood GitHub Releases (no custom bundle required).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VER="0.0.23"
+VER="0.0.25"
 BLOOD_SHA="$(tr -d '[:space:]' < "$ROOT/scripts/BLOOD_SHA")"
 # Keep in sync with bloodPkg.source.sha256 in thorn.js and $BloodSrcSha256 in scripts/windows-setup.ps1.
-EXPECTED_SRC_SHA256="c60354962c04f70e8a442c07977edf244d5383e2d626469df023f9e4fc55b4f9"
+EXPECTED_SRC_SHA256="dfb8e56d2ba0c6db691c971b5eaff9f90c2eaffb21c30b80cf037b14817ba0a6"
 REV="${VER}-${BLOOD_SHA:0:9}"
 TAG="v${VER}"
 REPO="${BLOODSHOT_TOOLCHAIN_REPO:-anomalyco/blood}"
@@ -32,15 +32,15 @@ STD_REL="bin/std-store"
 case "$(uname -sm)" in
   "Darwin arm64")
     HOST=macos-arm64
-    EXPECTED_SHA256="f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355"
+    EXPECTED_SHA256="d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566"
     ;;
   "Linux x86_64")
     HOST=linux-x86_64
-    EXPECTED_SHA256="22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a"
+    EXPECTED_SHA256="0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84"
     ;;
   "Linux aarch64")
     HOST=linux-arm64
-    EXPECTED_SHA256="d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e"
+    EXPECTED_SHA256="68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249"
     ;;
   MINGW*\ x86_64|MSYS*\ x86_64|CYGWIN*\ x86_64)
     HOST=windows-x86_64
@@ -48,7 +48,7 @@ case "$(uname -sm)" in
     ARCHIVE_EXT="zip"
     BIN_NAME="blood.exe"
     STD_REL="share/blood/std-store"
-    EXPECTED_SHA256="5db3eb5c56217271f373b0000e5e6f8943a2eb22bf043af9d9da8aa95a2869dc"
+    EXPECTED_SHA256="5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914"
     ;;
   *)
     printf 'install-toolchain.sh: no bundle for %s; see docs/setup.md for supported platforms\n' "$(uname -sm)" >&2
@@ -69,7 +69,7 @@ is_link_or_junction() {
   return 1
 }
 
-TOP_DIRS=(abi ui audio color timeline noise math materials motion)
+TOP_DIRS=(abi gpu ui audio color timeline noise math materials motion)
 MEMBERS="$(grep -Eo '"pkg/[a-z0-9_/]+"' "$ROOT/workspace.blood" | tr -d '"')"
 has_packages() {
   local member header
