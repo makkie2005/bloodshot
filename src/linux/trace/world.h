@@ -105,7 +105,7 @@ typedef struct {
   V4 fog0,fog1;
   float fog_sun_inscatter,fog_anisotropy;
   Tree tree;
-  bool panes,glass,dispersion,stellar,softboxes;
+  bool alpha,panes,glass,dispersion,stellar,softboxes;
   unsigned pilots;
   const Object *orbit;
   const Material *pilot;
@@ -127,6 +127,7 @@ typedef struct {
   unsigned control;
   bool stellar;
   struct TraceBuffers *device;
+  uint64_t vk_id; // Stable cache identity, independent of host address reuse.
   struct History *history;
   struct Fire *fire;
 } Scene;

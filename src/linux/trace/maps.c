@@ -347,6 +347,10 @@ static const char *bind(Maps *m,float ref,bool color,bool current) {
 }
 const char *pt_bind(Maps *maps,const Material *m,bool current) {
   if (m->finish.w==BS_DRAW_PLUME) return NULL;
+  if (fabsf(m->pbr.w)>1) {
+    const char *err=bind(maps,fabsf(m->pbr.w)-1,false,current);
+    if (err) return err;
+  }
   static const unsigned slots[]={
     40,45,41,42,44,46,7,77,87,
     BS_DRAW_AUX_MAPS_OFFSET,BS_DRAW_AUX_MAPS_OFFSET+1,BS_DRAW_AUX_MAPS_OFFSET+2

@@ -205,6 +205,69 @@ source target/win/env.sh
   `review`), and `bloodshot update` plus published `windows-x64` release
   downloads are not shipped yet.
 
+## 3D path tracing on Linux and Windows
+
+`BLOODSHOT_TRACE` selects the path tracer independently of the canvas and video encoder.
+
+| Value | Behavior |
+| --- | --- |
+| `auto` (default) | Try direct Vulkan on an integrated or discrete GPU, then hardware wgpu, then CPU. A CPU fallback prints one warning per process. |
+| `vulkan` | Require direct Vulkan ray queries. Allow a software ICD such as lavapipe. Report an error if the driver or scene is unsupported. |
+| `wgpu` | Require the existing wgpu compute tracer, including software adapters. |
+| `cpu` | Use the CPU reference tracer. |
+
+Direct tracing loads `libvulkan.so.1` or the system `vulkan-1.dll` at runtime.
+The device needs Vulkan 1.2, a compute queue, and `VK_KHR_acceleration_structure`,
+`VK_KHR_ray_query`, `VK_KHR_buffer_device_address` and `VK_KHR_deferred_host_operations`.
+It also needs eight storage buffers per stage, filterable RGBA32F and enough
+storage range for the frame (96 bytes per pixel), geometry and lighting tables.
+For example, the 1080p frame alone needs a storage buffer of about 190 MiB.
+Set `BLOODSHOT_GPU_INFO=1` to see the adapter, fallback reason, cache status,
+dispatch count and number of mesh acceleration structures rebuilt.
+
+The direct path handles static triangle meshes, changing instance transforms
+between frames, visibility and reflection sets, vertex paint, GGX, metal,
+clearcoat, diffuse transmission, smooth dielectric glass, thin walls and
+emission. It supports filtered material maps, area lights, spherical or
+point sources, spotlights, directional disks, HDR environments, depth of
+field, analytic height fog, contact shadows, spatial denoising and
+`BLOODSHOT_AOV_DIR`. Each rendering thread retains mesh acceleration structures
+and rebuilds the instance hierarchy per frame. The compute shader samples
+lights by power and area and combines light and material samples using
+multiple importance sampling. Shader execution reordering stays off.
+
+Each submission traces at most eight samples per pixel for a horizontal
+slice. Slice height shrinks as resolution or bounce count rises. Up to eight
+submissions can be in flight. The tracer reads back the completed frame and
+its guides together. These bounds reduce watchdog risk on Windows; the
+execution time of a batch still depends on the GPU and scene.
+
+`auto` hands unsupported scenes to wgpu. These include shutter motion and
+deformation, temporal history, reservoir reuse, probe grids, photons,
+participating air, mist, plumes, grooms, stars, terrain, regolith, pane and
+shell optics, dispersion, rough or scattering transmission, subsurface
+scattering, fibers, fuzz, procedural detail, weathering, wetness, print and
+parallax. Auxiliary coat and occlusion maps require ordinary instances.
+On these platforms **alpha maps require direct Vulkan**. Ordinary instances
+use linear red coverage: a positive cutoff keeps values at or above the
+cutoff; zero samples fractional coverage. Unsupported combinations fail
+instead of tracing opaque surfaces. Holdouts remain unsupported.
+
+The driver pipeline cache lives in `${XDG_CACHE_HOME:-$HOME/.cache}/bloodshot/vk-pso/`
+or `%LOCALAPPDATA%\bloodshot\vk-pso\`. Device, driver, cache UUID and shader
+bytes identify the entry. The tracer ignores corrupt entries and continues
+if it cannot write a cache.
+Set `BLOODSHOT_NO_CACHE=1` to disable disk reads and writes.
+
+The build uses checked-in SPIR-V and needs no Vulkan SDK. After changing
+[the GLSL](../src/linux/trace/vk/shaders/path.comp), run
+`./scripts/build-vk-spv.sh` with glslangValidator 15.1.0 and SPIRV-Tools.
+To exercise the driver from a POSIX shell:
+
+```sh
+BLOODSHOT_TRACE=vulkan BLOOD_NO_VERDICT_CACHE=1 ./scripts/bloodshot test --only src/host/tests/pathtrace_vulkan_tests.blood
+```
+
 ## Standalone CLI (macOS arm64 and Linux x86_64)
 
 The signed, notarized macOS build and the ed25519-signed Linux build ship from

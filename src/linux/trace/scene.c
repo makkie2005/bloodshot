@@ -159,8 +159,10 @@ static bool material_validate(const Material *m, char *reason, size_t cap) {
   if (!integer(kind,BS_DRAW_KIND_MIN,BS_DRAW_KIND_MAX))
     return mat_fail(reason,cap,"kind=%g out of integer [%d, %d]",kind,BS_DRAW_KIND_MIN,BS_DRAW_KIND_MAX);
   // Do not interpret a packed mask as a normal scale or a scattering rate.
-  if (fabsf(m->pbr.w)!=1)
-    return mat_fail(reason,cap,"alpha_map and holdout require MetalRT");
+  float alpha=fabsf(m->pbr.w)-1;
+  if (!integer(alpha,0,BS_DRAW_HOLDOUT_BIT-1)) return mat_fail(reason,cap,"invalid alpha tag or unsupported holdout");
+  if (alpha && (kind!=BS_DRAW_INSTANCE || m->optic.w!=sat(m->optic.w)))
+    return mat_fail(reason,cap,"alpha maps require an ordinary instance and cutoff in [0,1]");
   if (!integer(m->close_y.w,0,5))
     return mat_fail(reason,cap,"reflection_set=%g out of integer [0, 5]",m->close_y.w);
   if (kind==BS_DRAW_CRYO) return mat_fail(reason,cap,"Scene3D cryo fields require the Metal backend");
@@ -429,6 +431,8 @@ const char *pt_prepare(Scene *s,Input in,const Patch *pose,unsigned control) {
         snprintf(msg, sizeof msg, "invalid Scene3D material, image or beam (object %u: %s)", obj, why);
         return msg;
       }
+      if (fabsf(m.pbr.w)>1 && (c[BS_CAM_HISTORY_COUNT] || c[BS_CAM_PHOTONS]))
+        return "alpha maps do not support temporal history or photons";
       if ((err=pt_bind(s->maps,&m,age==0))) return err;
       if (!m.finish.w && !integer(m.close_x.w,0,4)) return "invalid Scene3D fire material";
       if (!m.finish.w && m.close_x.w==4 && (s->bank.meshes[(unsigned)q[BS_DRAW_MESH_SLOT]].span.count&PaintBit))
@@ -563,6 +567,7 @@ const char *pt_world(World *w,Scene *s,const float *c) {
     }
     if (kind==BS_DRAW_REGOLITH && m->medium.w<=1) w->orbit=o;
     if (kind==BS_DRAW_PLUME) w->pilot=m;
+    w->alpha|=fabsf(m->pbr.w)>1;
     w->glass|=m->medium.w>1;
     w->panes|=kind==BS_DRAW_PANE || kind==BS_DRAW_OPTICAL_SHELL ||
               (kind==BS_DRAW_INSTANCE && ((uint32_t)m->origin.w&BS_DRAW_TRANSPARENT_SHADOWS_BIT));

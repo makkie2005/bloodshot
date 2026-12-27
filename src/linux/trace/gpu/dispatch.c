@@ -388,9 +388,22 @@ static void note_cpu_fallback(const char *reason,const char *detail) {
 const char *pt_gpu(Scene *s,Exposure *e,bool *active) {
   const char *mode=getenv("BLOODSHOT_TRACE");
   *active=false;
-  if (mode && !strcmp(mode,"cpu")) return NULL;
+  if (mode && !strcmp(mode,"cpu")) return e->world->alpha ? "alpha maps require Vulkan ray queries" : NULL;
   bool force=mode && !strcmp(mode,"wgpu");
-  if (mode && !force && strcmp(mode,"auto")) return "BLOODSHOT_TRACE must be auto, cpu or wgpu";
+  bool vulkan=mode && !strcmp(mode,"vulkan");
+  if (mode && !force && !vulkan && strcmp(mode,"auto")) return "BLOODSHOT_TRACE must be auto, vulkan, cpu or wgpu";
+  if (!force) {
+    const char *failure=pt_vulkan(s,e,vulkan);
+    if (!failure) { *active=true; return NULL; }
+    if (getenv("BLOODSHOT_GPU_INFO")) fprintf(stderr,"trace: vulkan unavailable: %s\n",failure);
+    if (vulkan) return failure;
+    if (e->world->alpha) {
+      static _Thread_local char msg[384];
+      snprintf(msg,sizeof msg,"alpha maps require Vulkan ray queries: %s",failure);
+      return msg;
+    }
+  }
+  if (e->world->alpha) return "alpha maps require Vulkan ray queries";
   Layout layout;
   const char *err=pt_layout(e,&layout);
   if (err) {
@@ -412,9 +425,12 @@ const char *pt_gpu(Scene *s,Exposure *e,bool *active) {
   }
   unsigned key=capability(e);
   if (!s->device) s->device=calloc(1,sizeof(TraceBuffers));
-  if (!s->device) return "cannot allocate wgpu path state";
   if (layout.paged) key|=Paged;
-  err=trace(g,s->device,key,e,&layout);
+  err=s->device ? trace(g,s->device,key,e,&layout) : "cannot allocate wgpu path state";
+  if (err && !force) {
+    note_cpu_fallback(err,g->error);
+    return NULL;
+  }
   *active=!err;
   if (err && g->error[0]) {
     fprintf(stderr,"%s: %s\n",err,g->error);
