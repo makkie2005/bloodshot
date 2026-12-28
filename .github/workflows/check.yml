@@ -592,13 +592,25 @@ jobs:
         run: |
           set -euo pipefail
           export BLOOD_TEST_TIMEOUT_MS=120000
+          export BLOODSHOT_TRACE=cpu
           bash scripts/bloodshot test --engine native \
+            src/cli/bloodshot_install.blood \
             src/project/doc/json_tests.blood \
             src/project/doc/project_tests.blood \
             src/project/doc/cli_verbs_tests.blood \
             src/project/doc/packaging_dispatch_tests.blood \
             src/host/tests/encode_tests.blood \
             src/host/tests/viewer_child_tests.blood \
+            src/host/tests/pathtrace_linux_mat_ext_tests.blood \
+            src/host/tests/pathtrace_linux_mat_ext_masks_tests.blood \
+            src/host/tests/pathtrace_linux_cloth_shader_tests.blood \
+            src/host/tests/pathtrace_linux_cloth_sheer_tests.blood \
+            src/host/tests/pathtrace_linux_spheres_tests.blood \
+            src/host/tests/pathtrace_linux_medium_tests.blood \
+            src/host/tests/pathtrace_linux_light_tree_tests.blood \
+            src/host/tests/pathtrace_linux_photon_tests.blood \
+            src/host/tests/pathtrace_linux_aov_tests.blood \
+            src/host/tests/pathtrace_linux_aov_media_tests.blood \
             src/host/qa/qa_cli_extra.blood \
             src/stage/text/font_collection_tests.blood
 
